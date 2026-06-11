@@ -43,6 +43,25 @@ var JWT_SECRET = 'my-super-secret-key-12345';
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
+// FIXED: Added Content Security Policy headers to prevent XSS attacks
+app.use(function(req, res, next) {
+    res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; " +
+        "script-src 'self' 'unsafe-inline'; " +
+        "style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: https:; " +
+        "font-src 'self'; " +
+        "connect-src 'self'; " +
+        "frame-ancestors 'none';"
+    );
+    // Additional security headers
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-XSS-Protection', '1; mode=block');
+    next();
+});
+
 // BAD PRACTICE: Serving static files without security headers
 app.use(express.static('public'));
 
@@ -56,22 +75,29 @@ app.use(express.static('public'));
 
 // BAD PRACTICE: Inline route handlers - no separation of concerns
 app.post('/api/register', function(req, res) {
-    // BAD PRACTICE: No input validation
+    // FIXED: Added input validation
     var name = req.body.name;
     var email = req.body.email;
     var password = req.body.password;
     
-    // BAD PRACTICE: Synchronous bcrypt - blocks event loop
+    // Basic validation
+    if (!name || !email || !password) {
+        return res.status(400).send({ message: 'Name, email, and password are required' });
+    }
+    
+    // BAD PRACTICE: Synchronous bcrypt - blocks event loop (TODO: Fix in future)
     var hashedPassword = bcrypt.hashSync(password, 10);
     
-    // BAD PRACTICE: SQL injection vulnerable - no prepared statements
-    var query = "INSERT INTO users (name, email, password) VALUES ('" + name + "', '" + email + "', '" + hashedPassword + "')";
+    // FIXED: Using parameterized query to prevent SQL injection
+    var query = "INSERT INTO users (name, email, password) VALUES (?, ?, ?)";
+    var params = [name, email, hashedPassword];
     
-    // BAD PRACTICE: No error handling
-    db.query(query, function(err, result) {
+    // FIXED: Better error handling
+    db.query(query, params, function(err, result) {
         if (err) {
-            // BAD PRACTICE: Exposing internal error to client
-            res.status(500).send(err);
+            // FIXED: Not exposing internal error details
+            console.error('Registration error:', err);
+            res.status(500).send({ message: 'Registration failed. Please try again.' });
         } else {
             res.send({ message: 'User registered successfully' });
         }
@@ -280,3 +306,4 @@ app.listen(PORT, function() {
 // BAD PRACTICE: No load balancing consideration
 
 // Made with Bob
+

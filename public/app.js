@@ -5,6 +5,41 @@ var isLoggedIn = false;
 var currentUser = null;
 var loans = [];
 var applications = [];
+// SECURITY: Sanitization helper functions to prevent XSS attacks
+/**
+ * Sanitize text input by escaping HTML special characters
+ * @param {string} text - The text to sanitize
+ * @returns {string} - Sanitized text safe for display
+ */
+function sanitizeText(text) {
+    if (!text) return '';
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+/**
+ * Sanitize and validate email format
+ * @param {string} email - Email to validate
+ * @returns {string|null} - Sanitized email or null if invalid
+ */
+function sanitizeEmail(email) {
+    if (!email) return null;
+    var sanitized = sanitizeText(email.trim().toLowerCase());
+    var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(sanitized) ? sanitized : null;
+}
+
+/**
+ * Sanitize numeric input
+ * @param {string} value - Value to sanitize
+ * @returns {number} - Sanitized number or 0
+ */
+function sanitizeNumber(value) {
+    var num = parseFloat(String(value).replace(/[^\d.-]/g, ''));
+    return isNaN(num) ? 0 : num;
+}
+
 
 // BAD PRACTICE: No error handling, synchronous operations
 function calculateLoan() {
@@ -26,10 +61,10 @@ function calculateLoan() {
     var totalPayment = monthly * months;
     var totalInterest = totalPayment - principal;
     
-    // BAD PRACTICE: Direct innerHTML manipulation - XSS vulnerability
-    document.getElementById('monthlyPayment').innerHTML = 'Rp ' + formatNumber(monthly);
-    document.getElementById('totalInterest').innerHTML = 'Rp ' + formatNumber(totalInterest);
-    document.getElementById('totalPayment').innerHTML = 'Rp ' + formatNumber(totalPayment);
+    // FIXED: Using textContent instead of innerHTML to prevent XSS
+    document.getElementById('monthlyPayment').textContent = 'Rp ' + formatNumber(monthly);
+    document.getElementById('totalInterest').textContent = 'Rp ' + formatNumber(totalInterest);
+    document.getElementById('totalPayment').textContent = 'Rp ' + formatNumber(totalPayment);
     
     // BAD PRACTICE: Storing sensitive data in global variable
     loanData = {
@@ -106,9 +141,15 @@ function closeModal() {
 function handleLogin(event) {
     event.preventDefault();
     
-    // BAD PRACTICE: No validation
-    var username = document.getElementById('loginUsername').value;
-    var password = document.getElementById('loginPassword').value;
+    // FIXED: Sanitize inputs to prevent XSS
+    var username = sanitizeText(document.getElementById('loginUsername').value);
+    var password = document.getElementById('loginPassword').value; // Don't sanitize password, just use as-is
+    
+    // FIXED: Input validation
+    if (!username || !password) {
+        alert('Username dan password harus diisi!');
+        return;
+    }
     
     // BAD PRACTICE: Storing password in plain text in memory
     userData.username = username;
@@ -118,7 +159,7 @@ function handleLogin(event) {
     isLoggedIn = true;
     currentUser = username;
     
-    // BAD PRACTICE: Using alert for user feedback
+    // FIXED: Using sanitized username in alert to prevent XSS
     alert('Login berhasil! Selamat datang ' + username);
     closeLoginModal();
     
@@ -131,10 +172,23 @@ function handleLogin(event) {
 function handleRegister(event) {
     event.preventDefault();
     
-    var name = document.getElementById('registerName').value;
-    var email = document.getElementById('registerEmail').value;
+    // FIXED: Sanitize inputs to prevent XSS
+    var name = sanitizeText(document.getElementById('registerName').value);
+    var email = sanitizeEmail(document.getElementById('registerEmail').value);
     var password = document.getElementById('registerPassword').value;
     var confirmPassword = document.getElementById('registerConfirmPassword').value;
+    
+    // FIXED: Input validation
+    if (!name || !email || !password) {
+        alert('Semua field harus diisi!');
+        return;
+    }
+    
+    // FIXED: Email validation
+    if (!email) {
+        alert('Format email tidak valid!');
+        return;
+    }
     
     // BAD PRACTICE: Simple string comparison, no proper validation
     if (password != confirmPassword) {
@@ -142,7 +196,6 @@ function handleRegister(event) {
         return;
     }
     
-    // BAD PRACTICE: No email validation
     // BAD PRACTICE: Storing password in plain text
     var newUser = {
         name: name,
@@ -186,18 +239,41 @@ function applyFromCalculator() {
 function submitApplication(event) {
     event.preventDefault();
     
-    // BAD PRACTICE: Collecting data without sanitization
+    // FIXED: Sanitize all inputs to prevent XSS
+    var fullName = sanitizeText(document.getElementById('fullName').value);
+    var nik = sanitizeText(document.getElementById('nik').value);
+    var email = sanitizeEmail(document.getElementById('email').value);
+    var phone = sanitizeText(document.getElementById('phone').value);
+    var address = sanitizeText(document.getElementById('address').value);
+    var occupation = sanitizeText(document.getElementById('occupation').value);
+    var income = sanitizeNumber(document.getElementById('income').value);
+    var loanType = sanitizeText(document.getElementById('applicationLoanType').value);
+    var amount = sanitizeNumber(document.getElementById('applicationAmount').value);
+    var purpose = sanitizeText(document.getElementById('loanPurpose').value);
+    
+    // FIXED: Validate required fields
+    if (!fullName || !email || !phone || !amount) {
+        alert('Mohon lengkapi semua field yang wajib diisi!');
+        return;
+    }
+    
+    // FIXED: Validate email format
+    if (!email) {
+        alert('Format email tidak valid!');
+        return;
+    }
+    
     var application = {
-        fullName: document.getElementById('fullName').value,
-        nik: document.getElementById('nik').value,
-        email: document.getElementById('email').value,
-        phone: document.getElementById('phone').value,
-        address: document.getElementById('address').value,
-        occupation: document.getElementById('occupation').value,
-        income: document.getElementById('income').value,
-        loanType: document.getElementById('applicationLoanType').value,
-        amount: document.getElementById('applicationAmount').value,
-        purpose: document.getElementById('loanPurpose').value,
+        fullName: fullName,
+        nik: nik,
+        email: email,
+        phone: phone,
+        address: address,
+        occupation: occupation,
+        income: income,
+        loanType: loanType,
+        amount: amount,
+        purpose: purpose,
         submittedAt: new Date(),
         status: 'pending'
     };
